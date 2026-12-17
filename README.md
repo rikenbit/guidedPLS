@@ -1,4 +1,4 @@
-[![DOI](https://zenodo.org/badge/614626969.svg)](https://zenodo.org/badge/latestdoi/614626969)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.7758578.svg)](https://doi.org/10.5281/zenodo.7758578)
 [![CRAN_Status_Badge](http://www.r-pkg.org/badges/version/guidedPLS)](
 https://cran.r-project.org/package=guidedPLS)
 [![Downloads](https://cranlogs.r-pkg.org/badges/guidedPLS)](https://CRAN.R-project.org/package=guidedPLS)
