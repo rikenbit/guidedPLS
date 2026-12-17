@@ -14,57 +14,65 @@ on:
 jobs:
   build_push_test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: checkout
-        uses: actions/checkout@v2
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v1
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+        uses: actions/checkout@v7
 
       - name: Declare some variables
         id: vars
         shell: bash
         run: |
-          echo "::set-output name=sha_short::$(git rev-parse --short HEAD)"
+          echo "sha_short=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Build
+      # The Dockerfile installs guidedPLS from the checked-out source and runs
+      # its examples and tests; a failure fails this step
+      - name: Build and test
         run: docker build -t ${{ github.repository_owner }}/${{ env.IMAGE_NAME }} .
 
-      - name: Tag (Latest)
-        run: docker tag ${{ github.repository_owner }}/${{ env.IMAGE_NAME }} ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
-
-      - name: Tag (SHA)
-        run: docker tag ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:latest ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}
-
-      - name: Push (Latest)
-        run: docker push ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:latest
-
-      - name: Push (SHA)
-        run: docker push ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}:${{ steps.vars.outputs.sha_short }}
-
-      - uses: docker/build-push-action@v1
+      # Images are pushed only for pushes to main and manual runs, not for
+      # pull requests
+      - name: Login to GitHub Container Registry
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
         with:
-          # The two entries below need to be entered as
-          # github secrets. The "secret" names are "DOCKER_USERNAME"
-          # and "DOCKER_PASSWORD". See https://docs.github.com/en/actions/reference/encrypted-secrets#creating-encrypted-secrets-for-a-repository
-          # for detailed instructions.
-          #
-          # DO NOT EDIT THESE ENTRIES HERE. Doing so will
-          # expose your docker username and password on github.
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push to GHCR (latest, SHA)
+        if: github.event_name != 'pull_request'
+        run: |
+          src=${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          dst=ghcr.io/${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          for tag in latest ${{ steps.vars.outputs.sha_short }}; do
+            docker tag "$src" "$dst:$tag"
+            docker push "$dst:$tag"
+          done
+
+      # DOCKER_USERNAME and DOCKER_PASSWORD are repository secrets. DO NOT
+      # write them here.
+      - name: Login to Docker Hub
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
-          # Use the environment variable on first few lines to set repo name--just centralizes changes
-          repository: ${{ env.repo-name }}
-          tag_with_ref: true
-          tag_with_sha: true
-          tags: latest
+
+      # Same tags as the former docker/build-push-action@v1 settings
+      # (tags: latest, tag_with_ref, tag_with_sha)
+      - name: Push to Docker Hub (latest, ref, sha-SHA)
+        if: github.event_name != 'pull_request'
+        run: |
+          src=${{ github.repository_owner }}/${{ env.IMAGE_NAME }}
+          dst=${{ env.repo-name }}
+          for tag in latest ${{ github.ref_name }} sha-${{ steps.vars.outputs.sha_short }}; do
+            docker tag "$src" "$dst:$tag"
+            docker push "$dst:$tag"
+          done
 
 # Ref
-# https://github.com/marketplace/actions/docker-login
-# https://github.com/inutano/cwl-log-generator/blob/main/.github/workflows/main.yml
-# https://www.docker.com/blog/first-docker-github-action-is-here/
 # https://github.com/docker/login-action
+# https://docs.github.com/en/actions/using-workflows/workflow-commands-for-github-actions#setting-an-output-parameter

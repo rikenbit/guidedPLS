@@ -14,3 +14,4 @@
 ^CLAUDE\.md$
 ^\.claude$
 ^dev$
+^\.dockerignore$
