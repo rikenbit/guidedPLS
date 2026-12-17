@@ -121,5 +121,15 @@ cases$toy_dummy <- list(X1=easy$X1, X2=easy$X2, Y1=easy$Y1d, Y2=easy$Y2d,
 cases$toy_Y50 <- list(X1=easy$X1, X2=easy$X2, Y1=easy$Y1, Y2=easy$Y2,
     ks=list(k4=4), cortest=FALSE)
 
+# 9. weak but nonzero contrast in nearly collinear metadata (one side only):
+#    LINPACK qr.qy() would drop the reflector of the weak direction
+mix <- function(a, b) rbind(a + b, a - b, -a + b, -a - b)
+Xw <- mix(c(1, 1, -1, -1), c(1, -1, 1, -1))
+gw <- c(1, 1, -2) / sqrt(3); fw <- c(1, -1, 0)
+cases$weak_contrast <- list(X1=Xw, X2=Xw, Y1=mix(gw, 1e-8 * fw),
+    Y2=mix(gw, fw), ks=list(k2=2), cortest=FALSE)
+cases$weak_contrast_swap <- list(X1=Xw, X2=Xw, Y1=mix(gw, fw),
+    Y2=mix(gw, 1e-8 * fw), ks=list(k2=2), cortest=FALSE)
+
 saveRDS(list(seed=20261217, cases=cases), out)
 cat("wrote", out, ":", length(cases), "cases\n")

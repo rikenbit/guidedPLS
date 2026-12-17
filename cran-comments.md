@@ -1,6 +1,6 @@
 ## Submission
 
-guidedPLS 1.3.0 (update of 1.2.1).
+guidedPLS 1.3.1 (update of 1.2.1).
 
 * guidedPLS() has a new argument `solver` (added last; existing calls are
   unchanged). The new exact "qr" solver computes the same singular value

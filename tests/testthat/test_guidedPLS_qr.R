@@ -270,3 +270,30 @@ test_that("SUMCOR path is unchanged and accepts the default solver", {
     expect_identical(a, b)
     expect_equal(dim(a$loadingYX1), c(ncol(X1), 2))
 })
+
+test_that("QR preserves a small, nonzero contrast in nearly collinear metadata", {
+    mix <- function(a, b) rbind(a+b, a-b, -a+b, -a-b)
+    X <- mix(c(1,1,-1,-1), c(1,-1,1,-1))
+    g <- c(1,1,-2) / sqrt(3)
+    f <- c(1,-1,0)
+    A <- mix(g, 1e-8*f)
+    B <- mix(g, f)
+    for (swap in c(FALSE, TRUE)) {
+        Y1 <- if (swap) B else A
+        Y2 <- if (swap) A else B
+        ref <- guidedPLS(X, X, Y1, Y2, k=2, solver="svd")
+        expect_true(ref$res$d[2] > 1e-9 * ref$res$d[1])
+        for (s in c("auto", "qr")) {
+            fit <- guidedPLS(X, X, Y1, Y2, k=2, solver=s)
+            # A single sign per pair, even for the weak component.
+            sign_pair <- sign(colSums(ref$res$u * fit$res$u) +
+                              colSums(ref$res$v * fit$res$v))
+            expect_true(all(abs(sign_pair) == 1))
+            expect_true(max(abs(fit$res$d / ref$res$d - 1)) < 1e-6)
+            for (nm in c("loadingYX1", "loadingYX2", "scoreX1", "scoreX2")) {
+                aligned <- sweep(fit[[nm]], 2L, sign_pair, "*")
+                expect_true(max(abs(aligned - ref[[nm]])) < 1e-6)
+            }
+        }
+    }
+})

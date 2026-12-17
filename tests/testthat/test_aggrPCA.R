@@ -245,3 +245,19 @@ test_that("toyModel example runs for guidedPLS and both aggrPCA projections", {
     expect_equal(dim(u$scoreX1), c(100, 2))
     expect_true(.close(l$scoreYX1, l$scoreYX2))
 })
+
+test_that("LS requires full column rank even when a block is wide", {
+    Y <- diag(3)
+    small <- matrix(c(-1, 0, 1), ncol=1)
+    large <- diag(3)
+    for (swap in c(FALSE, TRUE)) {
+        X1 <- if (swap) small else large
+        X2 <- if (swap) large else small
+        fit <- aggrPCA(X1, X2, Y, Y, proj="ls")
+        expect_equal(fit$rank, 2)
+        expect_equal(fit$k, 1)
+        expect_error(aggrPCA(X1, X2, Y, Y, k=2, proj="ls"), "column-rank")
+        expect_true(max(abs(crossprod(fit$L1, fit$P1) - diag(1))) < 1e-12)
+        expect_true(max(abs(crossprod(fit$L2, fit$P2) - diag(1))) < 1e-12)
+    }
+})

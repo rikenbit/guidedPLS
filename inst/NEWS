@@ -1,3 +1,21 @@
+   VERSION 1.3.1
+------------------------
+   o Fixed guidedPLS(solver = "qr") (also used by solver = "auto"): the QR
+     factors are now computed with qr(..., LAPACK = TRUE). With the default
+     LINPACK qr(), qr.qy() applies only the first qr$rank Householder
+     reflectors (rank from a fixed 1e-7 tolerance), so a weak but nonzero
+     metadata contrast could give wrong loadings and scores while the
+     singular values were still correct
+   o Fixed aggrPCA(proj = "ls"): a loading block with fewer rows than k
+     (p_m < k) was wrongly accepted as full column rank, giving an invalid
+     projection; k = NULL now stops at the largest valid k and an explicit
+     k gives an error
+   o Tests for both cases; the old-vs-new comparison in dev/ includes the
+     weak-contrast case
+   o CI: the Docker image is built from the checked-out source and runs the
+     examples and tests; tests/testthat.R stops on failing tests; GitHub
+     Actions updated
+
    VERSION 1.3.0
 ------------------------
    o guidedPLS(): new argument solver = c("auto", "qr", "svd", "irlba")

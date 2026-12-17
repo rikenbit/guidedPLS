@@ -238,6 +238,9 @@ aggrPCA <- function(X1, X2, Y1, Y2, k=NULL, proj=c("unit", "ls"),
         }else ""
     }else{
         fullrank <- function(L, kk){
+            # A wide matrix cannot have full column rank, even if all
+            # min(nrow(L), kk) singular values returned by svd() are positive.
+            if(kk > nrow(L)) return(FALSE)
             s <- svd(L[, seq_len(kk), drop=FALSE], nu=0, nv=0)$d
             min(s) > .tolL_aggrPCA(L[, seq_len(kk), drop=FALSE], s)
         }

@@ -291,8 +291,10 @@ guidedPLS <- function(X1, X2, Y1, Y2, k=.minDim(X1, X2, Y1, Y2),
 # Q1 and Q2 are applied as Householder reflections (qr.qy), so no
 # p x p matrix is formed. The core C is min(p1,K) x min(p2,K).
 .qrCrossSVD <- function(YX1, YX2, k){
-    q1 <- qr(t(YX1))
-    q2 <- qr(t(YX2))
+    # Keep every Householder reflector, including weak nonzero contrasts.
+    # LINPACK qr.qy() uses the tolerance-dependent numerical rank.
+    q1 <- qr(t(YX1), LAPACK=TRUE)
+    q2 <- qr(t(YX2), LAPACK=TRUE)
     # qr() may pivot columns; restore the original metadata column order
     R1 <- qr.R(q1)[, order(q1$pivot), drop=FALSE]
     R2 <- qr.R(q2)[, order(q2$pivot), drop=FALSE]
