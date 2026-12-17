@@ -39,6 +39,47 @@ X_centered %*% Y = X %*% Y - mu * (1^T Y)
 where `mu` is the vector of row means and `1^T Y = colSums(Y)`.
 Only the small `k x p` result matrix is dense, keeping memory usage proportional to the number of non-zero entries.
 
+## Exact QR solver for guided-PLS (v1.3.0)
+
+`guidedPLS()` needs the singular pairs of `M = t(YX1) %*% YX2` (p1 x p2), where `YX1` (K x p1) and `YX2` (K x p2) are the metadata-aggregated, standardized cross-products.
+The new `solver = "qr"` computes the same singular pairs without forming `M`:
+
+```
+t(YX1) = Q1 R1,  t(YX2) = Q2 R2               (thin QR; pivots undone)
+C = R1 t(R2) = Uc diag(d) t(Vc)               (min(p1,K) x min(p2,K) core)
+u = Q1 Uc,  v = Q2 Vc
+```
+
+After `YX1` and `YX2` are computed, this takes O((p1+p2) K^2 + K^3) time and O((p1+p2) K + K^2) working memory.
+The aggregation of X by Y and the projection of the samples are the same for all solvers.
+
+```r
+fit  <- guidedPLS(X1, X2, Y1, Y2, k = 2)                   # auto
+fast <- guidedPLS(X1, X2, Y1, Y2, k = 2, solver = "qr")    # exact, no p1 x p2 matrix
+ref  <- guidedPLS(X1, X2, Y1, Y2, k = 2, solver = "svd")   # exact, v1.2.1 computation
+```
+
+- `solver = "auto"` (default): `fullrank = FALSE` -> `"irlba"` (as before); `fullrank = TRUE` (default) -> `"qr"` if K < p1 and K < p2, otherwise `"svd"`.
+- Singular vectors are unique only up to sign (and up to rotation within tied singular values). Compared with v1.2.1, the signs of loadings and scores can flip (together for the two datasets). Components with a zero singular value, e.g. the K-th one with the default `k` (the rank is at most K - 1), are an arbitrary null-space basis and differ between solvers. Use `solver = "svd"` to reproduce the v1.2.1 computation.
+
+## Metadata-aggregated PCA (v1.3.0)
+
+`aggrPCA()` is a comparison method for two datasets that share only metadata categories.
+The category means of each dataset are centered by their unweighted mean and divided by their Frobenius norm, concatenated along the features, and decomposed by SVD.
+The samples are projected with unit-norm loadings (`proj = "unit"`) or the least-squares projection (`proj = "ls"`).
+Y must be an uncentered 0/1 (one-hot or multi-hot) matrix, e.g. `dummyMatrix(y, center = FALSE)`.
+
+```r
+data <- toyModel("Easy")
+gpls    <- guidedPLS(data$X1, data$X2, data$Y1_dummy, data$Y2_dummy, k = 2)
+aggr    <- aggrPCA(data$X1, data$X2, data$Y1_dummy, data$Y2_dummy, k = 2)
+aggr_ls <- aggrPCA(data$X1, data$X2, data$Y1_dummy, data$Y2_dummy, k = 2, proj = "ls")
+```
+
+`aggrPCA()` is not related to the single-dataset `guidedPCA()` despite the similar name.
+
+guided-PLS uses the singular pairs of the cross-product of the aggregated matrices, and aggrPCA uses the principal components of the concatenated, block-normalized category means; their preprocessing and objectives differ.
+
 ## References
 ======
 - **Sparse Partial Least Squares (sPLS)/Sparse Partial Least Squares Discriminant Analysis (sPLS-DA)**

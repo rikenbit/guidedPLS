@@ -13,3 +13,4 @@
 ^paper$
 ^CLAUDE\.md$
 ^\.claude$
+^dev$

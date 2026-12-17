@@ -1,3 +1,32 @@
+   VERSION 1.3.0
+------------------------
+   o guidedPLS(): new argument solver = c("auto", "qr", "svd", "irlba")
+     (added last, so existing positional calls are unchanged)
+   o New exact "qr" solver: thin QR of t(YX1) and t(YX2) and SVD of a small
+     min(p1,K) x min(p2,K) core; the p1 x p2 matrix t(YX1) %*% YX2 is not
+     formed. solver = "auto" with fullrank = TRUE (the default) uses it when
+     K < p1 and K < p2, otherwise the direct SVD; fullrank = FALSE still uses
+     irlba
+   o Signs of the loadings and scores can differ from v1.2.1 (common sign
+     of the left and right vectors). Components with zero singular values
+     (e.g. the K-th one with the default k) are an arbitrary basis of the
+     null space and differ between solvers. Use solver = "svd" to reproduce
+     the v1.2.1 computation
+   o .initguidedPLS() no longer builds the p1 x p2 matrix; it is built only
+     by the "svd" and "irlba" solvers
+   o Fixed: fullrank = TRUE with k = 1 failed in v1.2.1 (dimension drop);
+     res$u and res$v are now always p x k matrices
+   o Fixed: the description of fullrank in ?guidedPLS was inverted
+   o New function aggrPCA(): metadata-aggregated PCA with unit-norm ("unit")
+     and least-squares ("ls") projections of the samples; one-hot and
+     multi-hot uncentered Y, category matching by name, dense and sparse X
+     (not to be confused with guidedPCA(), which analyzes a single X)
+   o Fixed the guidedPCA test for single-level factors: the constant dummy
+     column is removed as a zero-variance column, so it is not in Y_groups
+   o Added tests (test_guidedPLS_qr.R, test_aggrPCA.R) and development
+     scripts for the old-vs-new comparison and a small benchmark (dev/,
+     not included in the package tarball)
+
    VERSION 1.2.1
 ------------------------
    o Replaced geigen dependency with iTensor (>= 1.0.6) for SUMCOR-based CCA

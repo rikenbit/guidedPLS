@@ -8,6 +8,7 @@ export(
     sPLSDA,
     guidedPLS,
     guidedPCA,
+    aggrPCA,
     softThr,
     dummyMatrix,
     toyModel

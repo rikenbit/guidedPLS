@@ -73,6 +73,9 @@ summary(result)
 \author{
 Koki Tsuyuzaki
 }
+\seealso{
+\code{\link{aggrPCA}} has a similar name but is a different method: it integrates two data matrices (X1, X2) that share neither samples nor features through shared metadata categories, whereas guidedPCA analyzes a single X with its metadata Y.
+}
 \references{
 Reese S E, et al. A new statistic for identifying batch effects in high-throughput 
 genomic data that uses guided principal component analysis. Bioinformatics, 

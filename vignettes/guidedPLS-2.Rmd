@@ -66,6 +66,47 @@ pch=c(rep(2, length=nrow(out$scoreX1)), rep(3, length=nrow(out$scoreX2))))
 legend("bottomleft", legend=c("XY1", "XY2"), pch=c(2,3))
 ```
 
+## Solvers
+
+The singular value decomposition of $M = (Y_{1} X_{1})^{T} (Y_{2} X_{2})$ can be computed in three ways, selected by `solver`. `"qr"` computes the thin QR decompositions of $(Y_{1} X_{1})^{T}$ and $(Y_{2} X_{2})^{T}$ and the SVD of a small core matrix, so that $M$ itself is never formed. `"svd"` computes the SVD of the explicit $M$ (the computation of guidedPLS 1.2.1 and earlier), and `"irlba"` computes a truncated SVD (`fullrank=FALSE`). The default `"auto"` uses `"qr"` when the number of metadata columns is smaller than the numbers of features.
+
+```{r solver, echo=TRUE}
+fast <- guidedPLS(X1=data$X1, X2=data$X2, Y1=data$Y1, Y2=data$Y2, k=2,
+    solver="qr")
+ref <- guidedPLS(X1=data$X1, X2=data$X2, Y1=data$Y1, Y2=data$Y2, k=2,
+    solver="svd")
+all.equal(fast$res$d, ref$res$d)
+# The singular vectors agree up to a common sign per component
+s <- sign(colSums(fast$loadingYX1 * ref$loadingYX1))
+all.equal(sweep(fast$scoreX1, 2, s, "*"), ref$scoreX1)
+```
+
+# Metadata-aggregated PCA
+
+`aggrPCA` is a comparison method using the same inputs. The category means of each data matrix are centered and divided by their Frobenius norm, concatenated along the features, and decomposed by SVD. The samples are projected with unit-norm loadings (`proj="unit"`) or with the least-squares projection (`proj="ls"`). The metadata matrices must be uncentered 0/1 indicator matrices such as `Y1_dummy` (use `dummyMatrix(y, center=FALSE)` for a label vector).
+
+```{r aggrpca, echo=TRUE}
+gpls <- guidedPLS(X1=data$X1, X2=data$X2, Y1=data$Y1_dummy,
+    Y2=data$Y2_dummy, k=2)
+aggr <- aggrPCA(X1=data$X1, X2=data$X2, Y1=data$Y1_dummy,
+    Y2=data$Y2_dummy, k=2, proj="unit")
+aggr_ls <- aggrPCA(X1=data$X1, X2=data$X2, Y1=data$Y1_dummy,
+    Y2=data$Y2_dummy, k=2, proj="ls")
+```
+
+```{r plotaggrpca, echo=TRUE, fig.height=4, fig.width=12}
+layout(t(1:3))
+pch <- c(rep(2, length=nrow(data$X1)), rep(3, length=nrow(data$X2)))
+plot(rbind(gpls$scoreX1, gpls$scoreX2), col=c(data$col1, data$col2),
+    pch=pch, main="guided-PLS")
+plot(rbind(aggr$scoreX1, aggr$scoreX2), col=c(data$col1, data$col2),
+    pch=pch, main="aggrPCA (unit)")
+plot(rbind(aggr_ls$scoreX1, aggr_ls$scoreX2), col=c(data$col1, data$col2),
+    pch=pch, main="aggrPCA (ls)")
+```
+
+guided-PLS uses the singular pairs of the cross-product of the aggregated matrices, whereas aggrPCA uses the principal components of the concatenated category means. The preprocessing and the objectives of the two methods differ.
+
 # Session Information {.unnumbered}
 
 ```{r sessionInfo, echo=FALSE}

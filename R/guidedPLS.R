@@ -1,13 +1,16 @@
 guidedPLS <- function(X1, X2, Y1, Y2, k=.minDim(X1, X2, Y1, Y2),
-    cortest=FALSE, fullrank=TRUE, sumcor=FALSE, lambda=1e-6, verbose=FALSE){
+    cortest=FALSE, fullrank=TRUE, sumcor=FALSE, lambda=1e-6, verbose=FALSE,
+    solver=c("auto", "qr", "svd", "irlba")){
     # Argument Check
     .checkguidedPLS(X1, X2, Y1, Y2, k, cortest, sumcor, lambda, verbose)
-    # Initialization
+    solver <- .selectSolverguidedPLS(solver, missing(solver), fullrank,
+        missing(fullrank), sumcor, ncol(Y1), ncol(X1), ncol(X2), verbose)
+    # Initialization (YX1 and YX2 only; the p1 x p2 cross-product matrix
+    # is built later and only by the "svd" and "irlba" solvers)
     int <- .initguidedPLS(X1, X2, Y1, Y2, verbose)
     YX1 <- int$YX1
     YX2 <- int$YX2
-    M <- int$M
-    
+
     if(sumcor){
         # SUMCOR-based CCA implementation
         if(verbose){
@@ -94,21 +97,25 @@ guidedPLS <- function(X1, X2, Y1, Y2, k=.minDim(X1, X2, Y1, Y2),
         res <- list(u=loadingYX1, v=loadingYX2, d=abs(eigen_result$values[idx]))
         
     }else{
-        # Original SVD-based implementation
+        # SVD of M = t(YX1) %*% YX2
         if(verbose){
-            cat("# SVD Step...\n")
+            cat(sprintf("# SVD Step (solver: %s)...\n", solver))
         }
-        if(fullrank){
-            res <- svd(M)
-            res$u <- res$u[, seq_len(k)]
+        if(solver == "qr"){
+            # Exact: thin QR of t(YX1), t(YX2) and SVD of a small core;
+            # M (p1 x p2) is never formed
+            res <- .qrCrossSVD(YX1, YX2, k)
+        }else if(solver == "svd"){
+            res <- svd(.crossMatrix(YX1, YX2))
+            res$u <- res$u[, seq_len(k), drop=FALSE]
             res$d <- res$d[seq_len(k)]
-            res$v <- res$v[, seq_len(k)]
+            res$v <- res$v[, seq_len(k), drop=FALSE]
         }else{
-            res <- irlba(M, k)
+            res <- irlba(.crossMatrix(YX1, YX2), k)
         }
         # Loading
-        loadingYX1 <- as.matrix(res$u[, seq_len(k)])
-        loadingYX2 <- as.matrix(res$v[, seq_len(k)])
+        loadingYX1 <- as.matrix(res$u[, seq_len(k), drop=FALSE])
+        loadingYX2 <- as.matrix(res$v[, seq_len(k), drop=FALSE])
     }
     
     # Score
@@ -176,6 +183,8 @@ guidedPLS <- function(X1, X2, Y1, Y2, k=.minDim(X1, X2, Y1, Y2),
     stopifnot(nrow(X2) == nrow(Y2))
     stopifnot(ncol(Y1) == ncol(Y2))
     stopifnot(is.numeric(k))
+    stopifnot(length(k) == 1)
+    stopifnot(k >= 1)
     stopifnot(k <= .minDim(X1, X2, Y1, Y2))
     stopifnot(is.logical(cortest))
     stopifnot(is.logical(sumcor))
@@ -219,7 +228,85 @@ guidedPLS <- function(X1, X2, Y1, Y2, k=.minDim(X1, X2, Y1, Y2),
     # Auto scaling of Cross-product Matrix (always small: k x p)
     YX1 <- scale(YX1, center=TRUE, scale=TRUE)
     YX2 <- scale(YX2, center=TRUE, scale=TRUE)
-    # Cross-Cross-product Matrix
-    M <- t(YX1) %*% YX2
-    list(YX1=YX1, YX2=YX2, M=M)
+    # The cross-cross-product matrix M = t(YX1) %*% YX2 (p1 x p2) is NOT
+    # built here: see .crossMatrix() and .qrCrossSVD()
+    list(YX1=YX1, YX2=YX2)
+}
+
+# Solver Selection
+#   "auto": fullrank=FALSE -> "irlba";
+#           fullrank=TRUE  -> "qr" if K < p1 and K < p2, otherwise "svd"
+#   An explicit solver is used as is; it is an error only when fullrank was
+#   also given explicitly and contradicts it (exact vs truncated).
+.selectSolverguidedPLS <- function(solver, solver_missing, fullrank,
+    fullrank_missing, sumcor, K, p1, p2, verbose){
+    solver <- match.arg(solver, c("auto", "qr", "svd", "irlba"))
+    stopifnot(is.logical(fullrank), length(fullrank) == 1, !is.na(fullrank))
+    if(sumcor){
+        if(!solver_missing && solver != "auto"){
+            stop("'solver' selects the SVD of the guided-PLS cross-product ",
+                "and cannot be combined with sumcor=TRUE, which solves a ",
+                "generalized eigenvalue problem with iTensor::geigen(). ",
+                "Remove 'solver' or set sumcor=FALSE.", call.=FALSE)
+        }
+        return("sumcor")
+    }
+    if(solver == "auto"){
+        if(!fullrank){
+            solver <- "irlba"
+        }else if(K < p1 && K < p2){
+            solver <- "qr"
+        }else{
+            solver <- "svd"
+        }
+        if(verbose){
+            cat(sprintf("# Solver: auto -> %s (K=%d, p1=%d, p2=%d, fullrank=%s)\n",
+                solver, K, p1, p2, fullrank))
+        }
+    }else if(!fullrank_missing){
+        if(fullrank && solver == "irlba"){
+            stop("fullrank=TRUE requests an exact SVD but solver=\"irlba\" ",
+                "is a truncated (approximate) SVD. Use solver=\"qr\" or ",
+                "\"svd\", or set fullrank=FALSE.", call.=FALSE)
+        }
+        if(!fullrank && solver %in% c("qr", "svd")){
+            stop(sprintf(paste0("fullrank=FALSE requests the truncated SVD ",
+                "(irlba) but solver=\"%s\" is exact. Use solver=\"irlba\" ",
+                "or set fullrank=TRUE."), solver), call.=FALSE)
+        }
+    }
+    solver
+}
+
+# Cross-cross-product matrix M = t(YX1) %*% YX2 (p1 x p2).
+# Only used by the "svd" and "irlba" solvers.
+.crossMatrix <- function(YX1, YX2){
+    t(YX1) %*% YX2
+}
+
+# Exact SVD of M = t(YX1) %*% YX2 without forming M.
+#   t(YX1) = Q1 R1, t(YX2) = Q2 R2 (thin QR; R in the original column order)
+#   M = Q1 (R1 t(R2)) t(Q2),  C = R1 t(R2) = Uc diag(d) t(Vc)
+#   u = Q1 Uc, v = Q2 Vc
+# Q1 and Q2 are applied as Householder reflections (qr.qy), so no
+# p x p matrix is formed. The core C is min(p1,K) x min(p2,K).
+.qrCrossSVD <- function(YX1, YX2, k){
+    q1 <- qr(t(YX1))
+    q2 <- qr(t(YX2))
+    # qr() may pivot columns; restore the original metadata column order
+    R1 <- qr.R(q1)[, order(q1$pivot), drop=FALSE]
+    R2 <- qr.R(q2)[, order(q2$pivot), drop=FALSE]
+    s <- svd(tcrossprod(R1, R2))
+    list(d=s$d[seq_len(k)],
+        u=.qrApplyQ(q1, s$u[, seq_len(k), drop=FALSE]),
+        v=.qrApplyQ(q2, s$v[, seq_len(k), drop=FALSE]))
+}
+
+# Q %*% U for the thin Q of a qr object, using Householder reflections
+.qrApplyQ <- function(q, U){
+    Y <- matrix(0, nrow=nrow(q$qr), ncol=ncol(U))
+    Y[seq_len(nrow(U)), ] <- U
+    out <- qr.qy(q, Y)
+    dimnames(out) <- NULL
+    out
 }

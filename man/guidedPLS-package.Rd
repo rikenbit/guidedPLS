@@ -25,7 +25,7 @@ Reese S E, et al. (2013). A new statistic for identifying batch effects in high-
 }
 
 \keyword{ package }
-\seealso{\code{\link{toyModel}},\code{\link{PLSSVD}},\code{\link{sPLSDA}},\code{\link{guidedPLS}}}
+\seealso{\code{\link{toyModel}},\code{\link{PLSSVD}},\code{\link{sPLSDA}},\code{\link{guidedPLS}},\code{\link{aggrPCA}}}
 \examples{
 ls("package:guidedPLS")
 }

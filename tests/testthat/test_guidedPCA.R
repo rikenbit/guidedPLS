@@ -146,7 +146,10 @@ test_that("guidedPCA handles single-level factors correctly", {
   result <- guidedPCA(X, Y, k = 2)
   
   expect_equal(ncol(result$scoreX), 2)
-  expect_true("constant" %in% result$Y_groups)
+  # A single-level factor becomes a constant dummy column, which is removed
+  # as a zero-variance column, so it does not appear in Y_groups
+  expect_false("constant" %in% result$Y_groups)
+  expect_true(all(c("variable", "numeric") %in% result$Y_groups))
 })
 
 test_that("guidedPCA works with matrix Y input", {
